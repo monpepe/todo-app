@@ -1,65 +1,175 @@
-import Image from "next/image";
+'use client';
+
+import { useState , useEffect, } from "react";
+import { Todo } from "./types/todo";
+import { dummyTodos }  from "./data/dummyTodos";
+import TodoList from "./components/TodoList";
+import { WeatherData } from "./types/weather";
+import { weatherMap } from "./types/weathercode"
+
+
 
 export default function Home() {
+  const [todos, setTodos] = useState<Todo[]>([]);
+  
+  useEffect(() => {
+  const data = localStorage.getItem("todos");
+
+  if (data) {
+    setTodos(JSON.parse(data));
+  } else {
+    setTodos(dummyTodos);
+  }
+}, []);
+
+  const [text,setText] = useState("");
+  const active = todos.filter((todo) => !todo.completed).length;
+  const completed = todos.filter((todo) => todo.completed).length;
+  const [filter,setFilter] = useState("all");
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+
+  const addTodo = () => {
+    if (text.trim() === "") {
+      alert ("入力ができていません");
+      return ;
+    }
+
+    const newTodo: Todo = {
+      id : Date.now(),
+      text: text,
+      completed: false,
+    };
+    setTodos([...todos, newTodo]);
+    setText("");
+  }
+
+  const deleteTodo = (id:number) => {
+      const newTodos = todos.filter((todo) => todo.id !== id);
+      setTodos(newTodos);
+    };
+
+
+  const handleToggle = (id:number) => {
+    setTodos(
+      todos.map((todo) => 
+        todo.id === id
+          ? {...todo, completed: !todo.completed }
+          : todo
+      )
+    )
+  }
+
+  const filteredTodos = todos.filter((todo) => {
+    if  (filter === "active") return !todo.completed;
+    if  (filter === "completed") return todo.completed;
+    return true;
+  });
+
+
+
+  useEffect(() => {
+    localStorage.setItem("todos",JSON.stringify(todos))
+  },[todos]);
+
+  const handleEdit = (id:number) => {
+    setEditingId(id);
+  };
+
+const saveEdit = (id: number, newText: string) => {
+  if(newText.trim() === "") {
+    alert ("文字を入力してください");
+    return;
+  }
+
+  setTodos(
+    todos.map((todo) =>
+      todo.id === id ? { ...todo, text: newText } : todo
+    )
+  );
+  setEditingId(null);
+};
+
+  const cancelEdit = () => {
+    setEditingId(null);
+  };
+
+  // 天気IPA
+const [weather, setWeather] = useState<WeatherData | null>(null);
+const [loadingWeather, setLoadingWeather] = useState(false);
+
+
+  useEffect(() => {
+    const fetchWeather = async () => {
+      setLoadingWeather(true);
+      try {
+        const res = await fetch (
+          "https://api.open-meteo.com/v1/forecast?latitude=33.5902&longitude=130.4017&current=temperature_2m,wind_speed_10m,weather_code&timezone=Asia%2FTokyo"
+        );
+        const data = await res.json();
+          
+      setWeather({
+        temperature: data.current.temperature_2m,
+        windspeed: data.current.wind_speed_10m,
+        weathercode: data.current.weather_code,
+        time: data.current.time,
+      });
+      }catch (error) {
+        console.error("天気情報取得失敗",error);
+      }finally {
+        setLoadingWeather(false);
+      }
+      };
+      fetchWeather();
+    
+  },[]);
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+
+<div className="m-5">
+  <h1>Todo App</h1>
+
+    <div className="border border-gray-300 rounded p-3 mb-4">
+      <h2 className="">今日の天気</h2>
+      {loadingWeather ? (
+        <p>読み込み中</p>
+      ): weather ? (
+        <div>
+          <p>天気：{weather.temperature}℃</p>
+          <p>風速：{weather.windspeed}</p>
+          <p>天気コード：{weatherMap[weather.weathercode] ?? "不明"} </p>
+          <p>時刻: {weather.time.replace("T", " ")}
+</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      ): (
+        <p>天気情報を取得できませんでした。</p>
+      )}
+
     </div>
+
+  <p>todo件数{todos.length}件</p>
+  <p>未達成件数{ active }</p>
+  <p>達成件数{ completed }</p>
+  <input className="border border-gray-300 rounded px-2 py-1 mr-2"
+    value={text}
+    onChange={(e) => setText(e.target.value)}
+  />
+  <button onClick={addTodo}>追加</button>
+  <div>
+
+    <button className="border border-gray-300 rounded px-2 py-1 mr-2" onClick={() => setFilter("all")}>全て表示</button>
+    <button className="border border-gray-300 rounded px-2 py-1 mr-2" onClick={() => setFilter("active")}>未完了を表示</button>
+    <button className="border border-gray-300 rounded px-2 py-1 mr-2" onClick={() => setFilter("completed")}>完了を表示</button>
+  </div>
+<TodoList
+  todos={filteredTodos}
+  deleteTodo={deleteTodo}
+  handleToggle={handleToggle}
+  editingId={editingId}
+  handleEdit={handleEdit}
+  saveEdit={saveEdit}
+  cancelEdit={cancelEdit}
+  
+/>
+</div>
   );
 }
